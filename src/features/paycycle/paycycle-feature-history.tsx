@@ -1,9 +1,13 @@
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { usePrivy } from '@privy-io/expo'
 import { Text, View } from 'react-native'
 
 import { PaycycleBrandHeader, PaycycleCard, PaycyclePage } from './ui/paycycle-ui-card'
 import { useWalletIncomeEvents } from './data-access/income'
 import { useValuedIncome } from './data-access/valuation'
+import { isPrivyConfigured } from '@/features/core/data-access/app-providers'
+import { usePrivyAddress } from './data-access/privy'
+import type { Address } from '@solana/kit'
 
 function fmtDate(sec?: number) {
   if (!sec) return '—'
@@ -11,15 +15,29 @@ function fmtDate(sec?: number) {
 }
 
 export function PaycycleFeatureHistory() {
+  if (isPrivyConfigured) return <PrivyHistory />
+  return <MwaHistory />
+}
+
+function PrivyHistory() {
+  const { user } = usePrivy()
+  const address = usePrivyAddress()
+  return <HistoryContent address={address ? (address as Address) : undefined} signedIn={Boolean(user)} />
+}
+
+function MwaHistory() {
   const wallet = useMobileWallet()
-  const { account } = wallet
-  const income = useWalletIncomeEvents(account?.address)
+  return <HistoryContent address={wallet.account?.address} signedIn={Boolean(wallet.account)} />
+}
+
+function HistoryContent({ address, signedIn }: { address: Address | undefined; signedIn: boolean }) {
+  const income = useWalletIncomeEvents(address)
   const { valued, isLoading } = useValuedIncome(income.data)
 
-  if (!account) {
+  if (!signedIn || !address) {
     return (
       <PaycyclePage centered>
-        <Text className="text-zinc-500">Connect wallet untuk melihat riwayat pemasukan.</Text>
+        <Text className="text-zinc-500">Masuk dulu untuk melihat riwayat pemasukan.</Text>
       </PaycyclePage>
     )
   }

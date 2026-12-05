@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
+import type { Address } from '@solana/kit'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { usePrivy } from '@privy-io/expo'
 import { Link } from 'expo-router'
 import { Pressable, Text, View } from 'react-native'
 
@@ -20,34 +22,35 @@ import type { ValuedIncomeEvent } from './data-access/valuation'
 import { useGetSimplePrice } from './data-access/cg-proxy'
 import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
 import { useTheme } from '@/features/shell/data-access/use-theme'
+import { isPrivyConfigured } from '@/features/core/data-access/app-providers'
+import { usePrivyAddress, usePrivyLoginGoogle } from './data-access/privy'
 
 const WEEK_LABELS = Array.from({ length: 8 }, (_, i) => {
   const d = new Date(Date.now() - (7 - i) * 7 * 24 * 3600_000)
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
 })
 
+/** Entry: pick the wallet source (Privy Gmail login or MWA connect). */
 export function PaycycleFeatureDashboard() {
-  const wallet = useMobileWallet()
-  const { account } = wallet
-  const income = useWalletIncomeEvents(account?.address)
-  const { valued, monthValueUsd, isLoading } = useValuedIncome(income.data)
-  const price = useGetSimplePrice('solana')
-  const rules = loadRules()
-  const budget = checkBudget(monthValueUsd, rules.monthlyBudgetUsd)
-  const stability = computeStability(valued as ValuedIncomeEvent[], (e) => (e as ValuedIncomeEvent).valueUsd)
-  const { tintColor } = useTheme()
-  const lastNotifiedRef = useRef<string | null>(null)
+  if (isPrivyConfigured) return <PrivyEntry />
+  return <MwaEntry />
+}
 
-  // Push notification when the monthly budget is threatened (fires once per alert period).
-  useEffect(() => {
-    if (!account || !budget.atRisk || !budget.message) return
-    const key = `${new Date().getMonth()}:${new Date().getDate()}`
-    if (lastNotifiedRef.current === key) return
-    lastNotifiedRef.current = key
-    void notifyNow('PAYCYCLE — Anggaran terancam', budget.message)
-  }, [account, budget.atRisk, budget.message])
+/** Login with Gmail → Privy embedded Solana wallet. No external wallet app required. */
+function PrivyEntry() {
+  const { user, logout, isReady } = usePrivy()
+  const { loginWithGoogle, isLoggingIn, error } = usePrivyLoginGoogle()
+  const address = usePrivyAddress()
 
-  if (!account) {
+  if (!isReady) {
+    return (
+      <PaycyclePage centered>
+        <Text className="text-zinc-500">Menyiapkan autentikasi…</Text>
+      </PaycyclePage>
+    )
+  }
+
+  if (!user) {
     return (
       <PaycyclePage centered>
         <View className="items-center gap-5 px-6">
@@ -57,14 +60,48 @@ export function PaycycleFeatureDashboard() {
           <Text className="text-center text-base text-zinc-500 dark:text-zinc-400">
             Your crypto income.{'\n'}Your real-life stability.
           </Text>
-          <View className="w-56 gap-1">
-            <Text className="text-center text-xs text-zinc-400">
-              Dari pemasukan wallet Solana{'\n'}menjadi rencana hidup bulanan.
+          <Pressable
+            className="rounded-xl bg-emerald-500 px-6 py-3"
+            onPress={() => loginWithGoogle()}
+            disabled={isLoggingIn}
+          >
+            <Text className="font-semibold text-white">
+              {isLoggingIn ? 'Membuka login Google…' : 'Masuk dengan Gmail'}
             </Text>
-          </View>
+          </Pressable>
+          {error ? <Text className="text-center text-xs text-red-500">{error}</Text> : null}
+          <Text className="text-center text-xs text-zinc-400">
+            Wallet Solana otomatis dibuat di dalam aplikasi{'\n'}— tanpa perlu install wallet terpisah.
+          </Text>
+          <Text className="text-[10px] text-zinc-400">Auth by Privy · Market data by CoinGecko</Text>
+        </View>
+      </PaycyclePage>
+    )
+  }
+
+  return <PaycycleDashboard address={address ? (address as Address) : undefined} onSignOut={logout} accountLabel="Privy wallet" />
+}
+
+/** Original flow: connect an installed wallet app via Mobile Wallet Adapter. */
+function MwaEntry() {
+  const wallet = useMobileWallet()
+
+  if (!wallet.account) {
+    return (
+      <PaycyclePage centered>
+        <View className="items-center gap-5 px-6">
+          <Text className="text-4xl font-extrabold tracking-tight">
+            PAY<Text style={{ color: '#10B981' }}>CYCLE</Text>
+          </Text>
+          <Text className="text-center text-base text-zinc-500 dark:text-zinc-400">
+            Your crypto income.{'\n'}Your real-life stability.
+          </Text>
           <WalletUiConnectButton connect={wallet.connect} size="lg">
             Connect Wallet
           </WalletUiConnectButton>
+          <Text className="text-center text-[11px] text-zinc-400">
+            Butuh wallet app (Phantom/Solflare) terinstall.
+          </Text>
           <Text className="text-[10px] text-zinc-400">Market data by CoinGecko</Text>
         </View>
       </PaycyclePage>
@@ -72,8 +109,62 @@ export function PaycycleFeatureDashboard() {
   }
 
   return (
+    <PaycycleDashboard
+      address={wallet.account.address}
+      onSignOut={wallet.disconnect}
+      accountLabel={wallet.account.label ?? 'Connected wallet'}
+    />
+  )
+}
+
+function PaycycleDashboard({
+  address,
+  onSignOut,
+  accountLabel,
+}: {
+  address: Address | undefined
+  onSignOut: () => void
+  accountLabel: string
+}) {
+  const income = useWalletIncomeEvents(address)
+  const { valued, monthValueUsd, isLoading } = useValuedIncome(income.data)
+  const price = useGetSimplePrice('solana')
+  const rules = loadRules()
+  const budget = checkBudget(monthValueUsd, rules.monthlyBudgetUsd)
+  const stability = computeStability(valued as ValuedIncomeEvent[], (e) => (e as ValuedIncomeEvent).valueUsd)
+  const lastNotifiedRef = useRef<string | null>(null)
+
+  // Push notification when the monthly budget is threatened (fires once per alert period).
+  useEffect(() => {
+    if (!address || !budget.atRisk || !budget.message) return
+    const key = `${new Date().getMonth()}:${new Date().getDate()}`
+    if (lastNotifiedRef.current === key) return
+    lastNotifiedRef.current = key
+    void notifyNow('PAYCYCLE — Anggaran terancam', budget.message)
+  }, [address, budget.atRisk, budget.message])
+
+  const shortAddress = address ? `${address.toString().slice(0, 4)}…${address.toString().slice(-4)}` : '—'
+
+  return (
     <PaycyclePage>
       <PaycycleBrandHeader />
+
+      <View className="flex-row items-center justify-between">
+        <Text className="text-xs text-zinc-500 dark:text-zinc-400">
+          {accountLabel} · {shortAddress}
+        </Text>
+        <Pressable onPress={onSignOut}>
+          <Text className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Keluar</Text>
+        </Pressable>
+      </View>
+
+      {!address ? (
+        <PaycycleCard>
+          <Text className="text-sm text-zinc-500 dark:text-zinc-400">
+            Menyiapkan wallet Solana internal… Jika ini muncul terus, buka ulang aplikasi.
+          </Text>
+        </PaycycleCard>
+      ) : null}
 
       {budget.atRisk ? (
         <View className="rounded-2xl border border-red-300/60 bg-red-100 p-3 dark:border-red-900 dark:bg-red-950">
@@ -98,7 +189,10 @@ export function PaycycleFeatureDashboard() {
         <View className="flex-row items-center gap-4">
           <Text className="text-3xl font-extrabold">{stability.score}</Text>
           <View className="flex-1 gap-2">
-            <ProgressBar ratio={stability.score / 100} color={stability.score >= 75 ? '#10B981' : stability.score >= 45 ? '#F59E0B' : '#EF4444'} />
+            <ProgressBar
+              ratio={stability.score / 100}
+              color={stability.score >= 75 ? '#10B981' : stability.score >= 45 ? '#F59E0B' : '#EF4444'}
+            />
             <Text className="text-xs text-zinc-500 dark:text-zinc-400">{stability.label}</Text>
           </View>
         </View>
