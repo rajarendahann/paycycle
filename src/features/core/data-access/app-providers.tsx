@@ -16,11 +16,11 @@ const identity: AppIdentity = { name: 'PAYCYCLE', uri: 'paycycle://paycycle' }
 const queryClient = new QueryClient()
 const clusterConfig = createClusterProps()
 
-const privyAppId = process.env.EXPO_PUBLIC_PRIVY_APP_ID as string | undefined
+const privyAppId = (process.env.EXPO_PUBLIC_PRIVY_APP_ID as string | undefined) ?? 'cmxanuiyu02si0hjqvbzt3j12'
 const privyClientId = process.env.EXPO_PUBLIC_PRIVY_CLIENT_ID as string | undefined
 
 /** True when Privy (login dengan Gmail) is configured. */
-export const isPrivyConfigured = Boolean(privyAppId && privyClientId)
+export const isPrivyConfigured = Boolean(privyAppId)
 
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
@@ -28,7 +28,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <HeroUINativeProvider config={{ devInfo: { stylingPrinciples: false } }}>
         <QueryClientProvider client={queryClient}>
           {isPrivyConfigured ? (
-            <PrivyProvider appId={privyAppId as string} clientId={privyClientId as string}>
+            <PrivyProvider appId={privyAppId} clientId={privyClientId}>
               <ClusterProvider store={clusterConfig.store}>
                 <AppWalletProviders>{children}</AppWalletProviders>
               </ClusterProvider>
