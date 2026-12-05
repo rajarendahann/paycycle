@@ -8,7 +8,8 @@
 import { useQuery } from '@tanstack/react-query'
 
 const PROXY_URL: string =
-  (process.env.EXPO_PUBLIC_CG_PROXY_URL as string | undefined) ?? 'https://paycycle-proxy.example.com'
+  (process.env.EXPO_PUBLIC_CG_PROXY_URL as string | undefined) ??
+  'https://paycycle-proxy.tidyrobin40.workers.dev'
 
 const CG_BASE = `${PROXY_URL}/api/v3`
 

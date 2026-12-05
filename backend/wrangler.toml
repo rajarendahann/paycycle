@@ -1,0 +1,9 @@
+name = "paycycle-proxy"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Secrets (never commit):
+#   npx wrangler secret put CG_API_KEY
+#   npx wrangler secret put CG_PLAN   (values: demo | pro)
+[vars]
+CG_PLAN = "demo"
