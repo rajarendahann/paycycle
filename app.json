@@ -51,8 +51,6 @@
         }
       ],
       "expo-secure-store",
-      "expo-web-browser",
-      "expo-secure-store",
       "expo-web-browser"
     ],
     "scheme": "paycycle",
