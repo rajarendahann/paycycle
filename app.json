@@ -8,7 +8,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
-      "package": "com.anonymous.expo_kit_wallet",
+      "package": "app.paycycle.mobile",
       "predictiveBackGestureEnabled": false
     },
     "experiments": {
@@ -19,7 +19,7 @@
     "ios": {
       "icon": "./assets/expo.icon"
     },
-    "name": "Expo Kit Wallet",
+    "name": "PAYCYCLE",
     "orientation": "portrait",
     "plugins": [
       [
@@ -41,10 +41,22 @@
         }
       ],
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "mode": "default"
+        }
+      ]
     ],
-    "scheme": "expo-kit-wallet",
-    "slug": "expo-kit-wallet",
+    "scheme": "paycycle",
+    "slug": "paycycle",
+    "extra": {
+      "cgProxyUrl": "",
+      "router": {
+        "origin": false
+      }
+    },
     "userInterfaceStyle": "automatic",
     "web": {
       "favicon": "./assets/images/favicon.png",
