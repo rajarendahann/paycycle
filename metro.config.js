@@ -18,4 +18,12 @@ uniwindConfig.cacheStores = ({ FileStore }) => [
   new FileStore({ root: path.join(__dirname, 'node_modules', '.cache', 'metro') }),
 ]
 
+// Node polyfills for Privy SDK (jose & friends) — react-native-quick-crypto via polyfill.js
+uniwindConfig.resolver.extraNodeModules = {
+  ...uniwindConfig.resolver.extraNodeModules,
+  crypto: require.resolve('react-native-quick-crypto'),
+  'crypto-browserify': require.resolve('react-native-quick-crypto'),
+  stream: require.resolve('readable-stream'),
+}
+
 module.exports = uniwindConfig
