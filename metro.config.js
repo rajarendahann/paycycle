@@ -23,7 +23,17 @@ uniwindConfig.resolver.extraNodeModules = {
   ...uniwindConfig.resolver.extraNodeModules,
   crypto: require.resolve('react-native-quick-crypto'),
   'crypto-browserify': require.resolve('react-native-quick-crypto'),
+  zlib: require.resolve('browserify-zlib'),
   stream: require.resolve('readable-stream'),
+  events: require.resolve('events'),
+  util: require.resolve('util'),
+  url: require.resolve('url'),
+  http: require.resolve('http-browserify'),
+  https: require.resolve('https-browserify'),
+  assert: require.resolve('assert'),
+  buffer: require.resolve('buffer'),
+  os: require.resolve('os-browserify'),
+  path: require.resolve('path-browserify'),
 }
 
 module.exports = uniwindConfig
