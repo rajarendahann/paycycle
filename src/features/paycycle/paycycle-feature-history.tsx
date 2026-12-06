@@ -1,11 +1,13 @@
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import React, { useContext } from 'react'
+import type { ReactNode } from 'react'
 import { usePrivy } from '@privy-io/expo'
+import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Text, View } from 'react-native'
 
 import { COLORS, PaycycleCard, PaycycleLogo, PaycyclePage, Skeleton, Wordmark } from './ui/paycycle-ui-card'
 import { useWalletIncomeEvents } from './data-access/income'
 import { useValuedIncome } from './data-access/valuation'
-import { isPrivyConfigured } from '@/features/core/data-access/app-providers'
+import { isPrivyConfigured, PrivyFailedContext } from '@/features/core/data-access/app-providers'
 import { usePrivyAddress } from './data-access/privy'
 import type { Address } from '@solana/kit'
 
@@ -19,10 +21,31 @@ export function PaycycleFeatureHistory() {
   return <MwaHistory />
 }
 
-function PrivyHistory() {
+function PrivyHistoryInner() {
   const { user } = usePrivy()
   const address = usePrivyAddress()
   return <HistoryContent address={address ? (address as Address) : undefined} signedIn={Boolean(user)} />
+}
+
+class PrivyHistoryGate extends React.Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    if (this.state.failed) return <MwaHistory />
+    return this.props.children
+  }
+}
+
+function PrivyHistory() {
+  const privyFailed = useContext(PrivyFailedContext)
+  if (privyFailed) return <MwaHistory />
+  return (
+    <PrivyHistoryGate>
+      <PrivyHistoryInner />
+    </PrivyHistoryGate>
+  )
 }
 
 function MwaHistory() {

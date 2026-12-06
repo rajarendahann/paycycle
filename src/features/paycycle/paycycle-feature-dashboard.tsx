@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useContext } from 'react'
+import React from 'react'
 import type { Address } from '@solana/kit'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { usePrivy } from '@privy-io/expo'
 import { Link } from 'expo-router'
 import { Pressable, Text, TextInput, View } from 'react-native'
+import type { ReactNode } from 'react'
 
 import {
   COLORS,
@@ -27,7 +29,7 @@ import { computeStability } from './data-access/stability'
 import type { ValuedIncomeEvent } from './data-access/valuation'
 import { useGetSimplePrice } from './data-access/cg-proxy'
 import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
-import { isPrivyConfigured } from '@/features/core/data-access/app-providers'
+import { isPrivyConfigured, PrivyFailedContext } from '@/features/core/data-access/app-providers'
 import { usePrivyAddress, usePrivyEmailLogin } from './data-access/privy'
 
 const WEEK_LABELS = Array.from({ length: 8 }, (_, i) => {
@@ -36,8 +38,37 @@ const WEEK_LABELS = Array.from({ length: 8 }, (_, i) => {
 })
 
 export function PaycycleFeatureDashboard() {
-  if (isPrivyConfigured) return <PrivyEntry />
+  const privyFailed = useContext(PrivyFailedContext)
+  if (isPrivyConfigured && !privyFailed) return <PrivyGate />
   return <MwaEntry />
+}
+
+/** Catches Privy hook/render errors and falls back to wallet-app entry. */
+class PrivyGateBoundary extends React.Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  componentDidUpdate(prev: Readonly<{ onFail: () => void; children: ReactNode; failed?: boolean }>) {
+    if (!prev.failed && this.state.failed) this.props.onFail()
+  }
+
+  render() {
+    if (this.state.failed) return null
+    return this.props.children
+  }
+}
+
+function PrivyGate() {
+  const [failed, setFailed] = useState(false)
+  if (failed) return <MwaEntry />
+  return (
+    <PrivyGateBoundary onFail={() => setFailed(true)}>
+      <PrivyEntry />
+    </PrivyGateBoundary>
+  )
 }
 
 /* ---------------------------------- auth ---------------------------------- */

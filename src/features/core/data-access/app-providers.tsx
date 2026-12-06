@@ -27,6 +27,8 @@ export const isPrivyConfigured = Boolean(privyAppId)
  * Guards Privy init: if anything in the Privy provider throws, the app still
  * runs with MWA-only (wallet app) instead of crashing on launch.
  */
+export const PrivyFailedContext = React.createContext(false)
+
 class AuthBoundary extends React.Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
 
@@ -36,7 +38,7 @@ class AuthBoundary extends React.Component<{ children: ReactNode }, { failed: bo
 
   render() {
     if (this.state.failed) {
-      return <>{this.props.children}</>
+      return <PrivyFailedContext.Provider value={true}>{this.props.children}</PrivyFailedContext.Provider>
     }
     return this.props.children
   }
