@@ -1,29 +1,55 @@
+import React, { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import type { PropsWithChildren } from 'react'
-import { Text } from 'react-native'
+import { Text, ActivityIndicator } from 'react-native'
+import Svg, { Circle, Path, Polyline } from 'react-native-svg'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 
-const BRAND = '#10B981'
-
-export function PaycycleBrandHeader() {
+/** Cycle mark: circle broken into an arrow — income in, plan out. */
+export function PaycycleLogo({ size = 44, color = '#0F172A' }: { size?: number; color?: string }) {
   return (
-    <View className="mb-1 mt-2 flex-row items-center justify-between">
-      <View>
-        <Text className="text-2xl font-extrabold tracking-tight">
-          PAY<Text style={{ color: BRAND }}>CYCLE</Text>
-        </Text>
-        <Text className="text-[11px] italic text-zinc-500 dark:text-zinc-400">
-          Your crypto income. Your real-life stability.
-        </Text>
-      </View>
+    <Svg width={size} height={size} viewBox="0 0 48 48">
+      <Circle cx={24} cy={24} r={16} stroke={color} strokeWidth={4} fill="none" strokeDasharray="80 20" strokeLinecap="round" />
+      <Path d="M33 12 l9 -2 l-3 9 z" fill={color} />
+    </Svg>
+  )
+}
+
+export function Wordmark({ size = 26, light = false }: { size?: number; light?: boolean }) {
+  return (
+    <View className="flex-row items-baseline">
+      <Text
+        className={`font-extrabold tracking-tight ${light ? 'text-white' : 'text-slate-900 dark:text-white'}`}
+        style={{ fontSize: size, letterSpacing: -0.5 }}
+      >
+        Pay
+      </Text>
+      <Text style={{ fontSize: size, letterSpacing: -0.5, color: '#059669' }} className="font-extrabold">
+        cycle
+      </Text>
     </View>
   )
 }
 
 export function PaycycleCard({ title, children, centered }: PropsWithChildren<{ title?: string; centered?: boolean }>) {
   return (
-    <View className="rounded-2xl border border-zinc-200/60 bg-zinc-100 p-4 dark:border-zinc-800 dark:bg-zinc-900">
-      {title ? <Text className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{title}</Text> : null}
+    <View
+      className="rounded-2xl bg-white p-4 dark:bg-zinc-900"
+      style={{
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        shadowColor: '#0f172a',
+        shadowOpacity: 0.05,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 1,
+      }}
+    >
+      {title ? (
+        <Text className="mb-3 text-[11px] font-semibold uppercase tracking-widest text-slate-400 dark:text-zinc-500">
+          {title}
+        </Text>
+      ) : null}
       {children}
     </View>
   )
@@ -33,51 +59,133 @@ export function PaycyclePage({ children, centered }: PropsWithChildren<{ centere
   return <ShellUiPage centered={centered}>{children}</ShellUiPage>
 }
 
-/** Horizontal progress bar, 0..1, with brand color. */
-export function ProgressBar({ ratio, color = BRAND, height = 8 }: { ratio: number; color?: string; height?: number }) {
+/** Skeleton shimmer block (static, tasteful). */
+export function Skeleton({ height = 16, width }: { height?: number; width?: string | number }) {
   return (
-    <View className="w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800" style={{ height }}>
+    <View
+      className="rounded-md bg-slate-100 dark:bg-zinc-800"
+      style={{ height, width: width ?? '100%', opacity: 0.8 }}
+    />
+  )
+}
+
+/** Primary button — solid emerald, pressed handled by caller. */
+export function PrimaryButton({
+  label,
+  onPress,
+  disabled,
+  loading,
+}: {
+  label: string
+  onPress: () => void
+  disabled?: boolean
+  loading?: boolean
+}) {
+  return (
+    <PressableShim onPress={onPress} disabled={disabled || loading} className="rounded-xl bg-emerald-600 px-5 py-3.5">
+      {loading ? (
+        <ActivityIndicator color="#ffffff" />
+      ) : (
+        <Text className="text-center text-[15px] font-semibold text-white">{label}</Text>
+      )}
+    </PressableShim>
+  )
+}
+
+/** Secondary/outline button. */
+export function SecondaryButton({
+  label,
+  onPress,
+  disabled,
+}: {
+  label: string
+  onPress: () => void
+  disabled?: boolean
+}) {
+  return (
+    <PressableShim
+      onPress={onPress}
+      disabled={disabled}
+      className="rounded-xl border border-slate-200 bg-white px-5 py-3.5 dark:border-zinc-700 dark:bg-zinc-900"
+    >
+      <Text className="text-center text-[15px] font-semibold text-slate-700 dark:text-zinc-200">{label}</Text>
+    </PressableShim>
+  )
+}
+
+import { Pressable } from 'react-native'
+
+function PressableShim({
+  onPress,
+  disabled,
+  className,
+  children,
+}: PropsWithChildren<{ onPress: () => void; disabled?: boolean; className?: string }>) {
+  const [pressed, setPressed] = useState(false)
+  return (
+    <Pressable
+      className={className}
+      disabled={disabled}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      onPress={onPress}
+      style={{ opacity: pressed ? 0.85 : 1 }}
+    >
+      {children}
+    </Pressable>
+  )
+}
+
+/** Horizontal progress bar, 0..1. */
+export function ProgressBar({ ratio, color = '#059669', height = 6 }: { ratio: number; color?: string; height?: number }) {
+  return (
+    <View className="w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800" style={{ height }}>
       <View className="rounded-full" style={{ width: `${Math.max(0, Math.min(1, ratio)) * 100}%`, height, backgroundColor: color }} />
     </View>
   )
 }
 
-/** Simple weekly-income bar chart (pure views, no dependency). */
-export function WeeklyBars({ values, labels }: { values: number[]; labels?: string[] }) {
+/** Sparkline (SVG polyline) for 8 weekly values. */
+export function Sparkline({ values, width = 280, height = 56 }: { values: number[]; width?: number; height?: number }) {
   const max = Math.max(...values, 0.0001)
+  const stepX = width / Math.max(values.length - 1, 1)
+  const pts = values.map((v, i) => `${i * stepX},${height - (v / max) * (height - 6) - 3}`).join(' ')
+  const lastX = (values.length - 1) * stepX
+  const lastY = height - (values[values.length - 1] / max) * (height - 6) - 3
   return (
-    <View className="mt-1">
-      <View className="h-24 flex-row items-end gap-1.5">
-        {values.map((v, i) => (
-          <View key={i} className="flex-1 items-center gap-1">
-            <View
-              className="w-full rounded-t-md"
-              style={{ height: Math.max(3, (v / max) * 80), backgroundColor: v > 0 ? BRAND : '#3f3f4640' }}
-            />
-          </View>
-        ))}
-      </View>
-      {labels ? (
-        <View className="mt-1 flex-row gap-1.5">
-          {labels.map((l, i) => (
-            <Text key={i} className="flex-1 text-center text-[9px] text-zinc-400">
-              {l}
-            </Text>
-          ))}
-        </View>
-      ) : null}
-    </View>
+    <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>
+      <Polyline points={pts} fill="none" stroke="#059669" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+      {values[values.length - 1] > 0 ? <Circle cx={lastX} cy={lastY} r={3.5} fill="#059669" /> : null}
+    </Svg>
   )
 }
 
 /** Stacked allocation split bar (needs / savings / tax). */
 export function SplitBar({ needs, savings, tax }: { needs: number; savings: number; tax: number }) {
   const total = Math.max(needs + savings + tax, 0.0001)
+  const c = { needs: '#d97706', savings: '#059669', tax: '#4f46e5' }
   return (
-    <View className="h-3 w-full flex-row overflow-hidden rounded-full">
-      <View style={{ flex: needs / total, backgroundColor: '#F59E0B' }} />
-      <View style={{ flex: savings / total, backgroundColor: BRAND }} />
-      <View style={{ flex: tax / total, backgroundColor: '#6366F1' }} />
+    <View className="h-2.5 w-full flex-row overflow-hidden rounded-full">
+      <View style={{ flex: needs / total, backgroundColor: c.needs }} />
+      <View style={{ flex: savings / total, backgroundColor: c.savings }} />
+      <View style={{ flex: tax / total, backgroundColor: c.tax }} />
     </View>
+  )
+}
+
+export const COLORS = { needs: '#d97706', savings: '#059669', tax: '#4f46e5', danger: '#dc2626' }
+
+/** Small pulsing dot for "live" indicators. */
+export function LiveDot() {
+  const [on, setOn] = useState(true)
+  const ref = useRef<ReturnType<typeof setInterval> | null>(null)
+  useEffect(() => {
+    ref.current = setInterval(() => setOn((v) => !v), 900)
+    return () => {
+      if (ref.current) clearInterval(ref.current)
+    }
+  }, [])
+  return (
+    <View className="h-2 w-2 rounded-full" style={{ backgroundColor: on ? '#059669' : '#a7f3d0' }} />
   )
 }

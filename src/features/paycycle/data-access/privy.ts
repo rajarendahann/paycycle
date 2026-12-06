@@ -1,18 +1,12 @@
 /**
- * Privy embedded Solana wallet (login dengan Gmail).
- * Two ways to get a wallet address in PAYCYCLE:
- *  - MWA: connect an installed wallet app (original flow)
- *  - Privy: Google login creates an embedded Solana wallet in-app (no wallet app needed)
+ * Privy email-OTP login (kode 6 digit dikirim ke Gmail) → embedded Solana wallet.
+ * Alternative wallet source: MWA connect (wallet app terinstall di Android).
  */
-import { useEmbeddedSolanaWallet, useLoginWithOAuth, usePrivy } from '@privy-io/expo'
-import { useMutation } from '@tanstack/react-query'
-
-import { isPrivyConfigured } from '@/features/core/data-access/app-providers'
+import { useEmbeddedSolanaWallet, useLoginWithEmail, usePrivy } from '@privy-io/expo'
 
 export function usePrivyAddress(): string | undefined {
   const state = useEmbeddedSolanaWallet()
   if (state.status === 'connected') {
-    // wallets[0].address is the recommended source; fall back to publicKey
     const wallets = (state as { wallets?: { address: string }[] }).wallets
     if (wallets && wallets.length > 0) return wallets[0].address
     return (state as { publicKey?: string }).publicKey
@@ -20,20 +14,19 @@ export function usePrivyAddress(): string | undefined {
   return undefined
 }
 
-export function usePrivyLoginGoogle() {
-  const { login, state } = useLoginWithOAuth()
-  const { user } = usePrivy()
+export function usePrivyEmailLogin() {
+  const { sendCode, loginWithCode, state } = useLoginWithEmail()
+  const { user, logout } = usePrivy()
 
-  const mutation = useMutation({
-    mutationFn: async () => {
-      await login({ provider: 'google' })
-    },
-  })
+  const accounts = (user as { linked_accounts?: { type: string; address?: string }[] } | undefined)?.linked_accounts
+  const emailAccount = accounts?.find((a) => a.type === 'email')
 
   return {
-    loginWithGoogle: mutation.mutate,
-    isLoggingIn: mutation.isPending || state.status === 'loading',
-    error: (mutation.error as Error | null)?.message ?? null,
+    sendCode: async (email: string) => sendCode({ email }),
+    submitCode: async (email: string, code: string) => loginWithCode({ email, code }),
+    flowState: state.status,
+    userEmail: emailAccount?.address,
     isLoggedIn: Boolean(user),
+    logout,
   }
 }

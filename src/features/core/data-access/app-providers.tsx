@@ -1,11 +1,12 @@
 import { PrivyProvider } from '@privy-io/expo'
+import React from 'react'
 import type { PropsWithChildren, ReactNode } from 'react'
+import { View } from 'react-native'
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AppIdentity } from '@wallet-ui/react-native-kit'
 import { MobileWalletProvider } from '@wallet-ui/react-native-kit'
 import { HeroUINativeProvider } from 'heroui-native/provider'
-import { View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/cluster-provider'
@@ -19,29 +20,53 @@ const clusterConfig = createClusterProps()
 const privyAppId = (process.env.EXPO_PUBLIC_PRIVY_APP_ID as string | undefined) ?? 'cmxanuiyu02si0hjqvbzt3j12'
 const privyClientId = process.env.EXPO_PUBLIC_PRIVY_CLIENT_ID as string | undefined
 
-/** True when Privy (login dengan Gmail) is configured. */
+/** True when Privy (login dengan email) is configured. */
 export const isPrivyConfigured = Boolean(privyAppId)
+
+/**
+ * Guards Privy init: if anything in the Privy provider throws, the app still
+ * runs with MWA-only (wallet app) instead of crashing on launch.
+ */
+class AuthBoundary extends React.Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  render() {
+    if (this.state.failed) {
+      return <>{this.props.children}</>
+    }
+    return this.props.children
+  }
+}
 
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <HeroUINativeProvider config={{ devInfo: { stylingPrinciples: false } }}>
         <QueryClientProvider client={queryClient}>
-          {isPrivyConfigured ? (
-            <PrivyProvider appId={privyAppId} clientId={privyClientId}>
+          <AuthBoundary>
+            <PrivyLayer>
               <ClusterProvider store={clusterConfig.store}>
                 <AppWalletProviders>{children}</AppWalletProviders>
               </ClusterProvider>
-            </PrivyProvider>
-          ) : (
-            <ClusterProvider store={clusterConfig.store}>
-              <AppWalletProviders>{children}</AppWalletProviders>
-            </ClusterProvider>
-          )}
+            </PrivyLayer>
+          </AuthBoundary>
         </QueryClientProvider>
       </HeroUINativeProvider>
     </GestureHandlerRootView>
   )
+}
+
+function PrivyLayer({ children }: PropsWithChildren) {
+  if (!isPrivyConfigured) return <>{children}</>
+  try {
+    return <PrivyProvider appId={privyAppId} clientId={privyClientId}>{children}</PrivyProvider>
+  } catch {
+    return <>{children}</>
+  }
 }
 
 function AppWalletProviders({ children }: PropsWithChildren) {
