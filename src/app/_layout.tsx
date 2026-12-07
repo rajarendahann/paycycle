@@ -3,12 +3,16 @@ import '../global.css'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Tabs } from 'expo-router/js-tabs'
 import { AppProviders } from '@/features/core/data-access/app-providers'
+import { CrashReporter, installGlobalErrorHandler } from '@/features/core/data-access/crash-reporter'
 import { useTheme } from '@/features/shell/data-access/use-theme'
+
+installGlobalErrorHandler()
 
 export default function Layout() {
   return (
     <AppProviders>
       <AppTabs />
+      <CrashReporter />
     </AppProviders>
   )
 }
