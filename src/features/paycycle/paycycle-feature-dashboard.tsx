@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, useContext } from 'react'
 import React from 'react'
 import type { Address } from '@solana/kit'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
-import { usePrivy } from '@privy-io/expo'
 import { Link } from 'expo-router'
 import { Pressable, Text, TextInput, View } from 'react-native'
 import type { ReactNode } from 'react'
@@ -29,8 +28,6 @@ import { computeStability } from './data-access/stability'
 import type { ValuedIncomeEvent } from './data-access/valuation'
 import { useGetSimplePrice } from './data-access/cg-proxy'
 import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
-import { isPrivyConfigured, PrivyFailedContext } from '@/features/core/data-access/app-providers'
-import { usePrivyAddress, usePrivyEmailLogin } from './data-access/privy'
 
 const WEEK_LABELS = Array.from({ length: 8 }, (_, i) => {
   const d = new Date(Date.now() - (7 - i) * 7 * 24 * 3600_000)
@@ -38,158 +35,10 @@ const WEEK_LABELS = Array.from({ length: 8 }, (_, i) => {
 })
 
 export function PaycycleFeatureDashboard() {
-  const privyFailed = useContext(PrivyFailedContext)
-  if (isPrivyConfigured && !privyFailed) return <PrivyGate />
   return <MwaEntry />
 }
 
-/** Catches Privy hook/render errors and falls back to wallet-app entry. */
-class PrivyGateBoundary extends React.Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false }
-
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-
-  componentDidUpdate(prev: Readonly<{ onFail: () => void; children: ReactNode; failed?: boolean }>) {
-    if (!prev.failed && this.state.failed) this.props.onFail()
-  }
-
-  render() {
-    if (this.state.failed) return null
-    return this.props.children
-  }
-}
-
-function PrivyGate() {
-  const [failed, setFailed] = useState(false)
-  if (failed) return <MwaEntry />
-  return (
-    <PrivyGateBoundary onFail={() => setFailed(true)}>
-      <PrivyEntry />
-    </PrivyGateBoundary>
-  )
-}
-
 /* ---------------------------------- auth ---------------------------------- */
-
-function WelcomeEmail({ onDone }: { onDone: () => void }) {
-  const { sendCode, submitCode, flowState, userEmail } = usePrivyEmailLogin()
-  const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const handleSend = async () => {
-    setBusy(true)
-    setError(null)
-    try {
-      await sendCode(email.trim())
-    } catch (e) {
-      setError((e as Error).message ?? 'Gagal mengirim kode.')
-    }
-    setBusy(false)
-  }
-
-  const handleVerify = async () => {
-    setBusy(true)
-    setError(null)
-    try {
-      await submitCode(email.trim(), code.trim())
-      onDone()
-    } catch (e) {
-      setError((e as Error).message ?? 'Kode salah atau kedaluwarsa.')
-    }
-    setBusy(false)
-  }
-
-  const awaitingCode = flowState === 'awaiting-code-input'
-
-  return (
-    <View className="gap-4">
-      {!awaitingCode ? (
-        <>
-          <Text className="text-[13px] font-medium text-slate-500 dark:text-zinc-400">Alamat email</Text>
-          <TextInput
-            className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-[15px] text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            placeholder="kamu@email.com"
-            placeholderTextColor="#94a3b8"
-            value={email}
-            onChangeText={setEmail}
-          />
-          <PrimaryButton label="Kirim kode" onPress={handleSend} loading={busy || flowState === 'sending-code'} disabled={!email.includes('@')} />
-        </>
-      ) : (
-        <>
-          <Text className="text-[13px] font-medium text-slate-500 dark:text-zinc-400">
-            Kode 6 digit dikirim ke {email}
-          </Text>
-          <TextInput
-            className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-center text-[20px] font-bold tracking-[8px] text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-            keyboardType="number-pad"
-            maxLength={6}
-            placeholder="000000"
-            placeholderTextColor="#cbd5e1"
-            value={code}
-            onChangeText={setCode}
-          />
-          <PrimaryButton label="Verifikasi" onPress={handleVerify} loading={busy} disabled={code.length < 6} />
-          <Pressable onPress={handleSend} disabled={busy}>
-            <Text className="text-center text-[13px] font-medium text-emerald-600 dark:text-emerald-400">
-              Kirim ulang kode
-            </Text>
-          </Pressable>
-        </>
-      )}
-      {error ? <Text className="text-center text-[13px] text-red-600">{error}</Text> : null}
-    </View>
-  )
-}
-
-function PrivyEntry() {
-  const { user, isReady } = usePrivy()
-  const address = usePrivyAddress()
-
-  if (!isReady) {
-    return (
-      <PaycyclePage centered>
-        <View className="items-center gap-4">
-          <PaycycleLogo size={56} color="#059669" />
-          <Text className="text-[13px] text-slate-400">Menyiapkan…</Text>
-        </View>
-      </PaycyclePage>
-    )
-  }
-
-  if (!user) {
-    return (
-      <PaycyclePage centered>
-        <View className="w-full max-w-sm items-center gap-2 px-2">
-          <PaycycleLogo size={52} color="#059669" />
-          <Wordmark size={30} />
-          <Text className="mb-4 mt-1 text-center text-[15px] leading-6 text-slate-500 dark:text-zinc-400">
-            Ubah pemasukan crypto jadi rencana hidup yang stabil.
-          </Text>
-          <WelcomeEmail onDone={() => {}} />
-          <View className="my-3 w-full flex-row items-center gap-3">
-            <View className="h-px flex-1 bg-slate-200 dark:bg-zinc-800" />
-            <Text className="text-[11px] uppercase tracking-wider text-slate-400">atau</Text>
-            <View className="h-px flex-1 bg-slate-200 dark:bg-zinc-800" />
-          </View>
-          <MwaConnect />
-          <Text className="mt-4 text-center text-[11px] leading-4 text-slate-400">
-            Wallet Solana dibuat otomatis saat login email.{'\n'}Market data by CoinGecko
-          </Text>
-        </View>
-      </PaycyclePage>
-    )
-  }
-
-  return <PaycycleDashboard address={address ? (address as Address) : undefined} signOut={async () => {}} accountLabel="Wallet internal" />
-}
 
 function MwaConnect() {
   const wallet = useMobileWallet()

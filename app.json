@@ -50,17 +50,7 @@
           "mode": "default"
         }
       ],
-      "expo-secure-store",
-      "expo-web-browser",
-      "expo-build-properties",
-      [
-        "expo-build-properties",
-        {
-          "android": {
-            "extraProguardRules": "\n# Privy\n-keep class io.privy.** { *; }\n-keep class com.privy.** { *; }\n-dontwarn io.privy.**\n# react-native-quick-crypto (JSI)\n-keep class com.margelo.** { *; }\n-keep class com.quickcrypto.** { *; }\n-keep class org.symbolic.** { *; }\n# Solana Mobile Wallet Adapter\n-keep class com.solanamobile.** { *; }\n-keep class com.solanaj.** { *; }\n# MMKV\n-keep class com.tencent.mmkv.** { *; }\n# Expo modules (reflection-based)\n-keep class expo.modules.** { *; }\n# Serialization used by Privy API layer\n-keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod\n-keep class * implements java.io.Serializable { *; }\n-dontwarn java.nio.file.**\n-dontwarn org.bouncycastle.**\n-dontwarn org.slf4j.**\n"
-          }
-        }
-      ]
+      "expo-build-properties"
     ],
     "scheme": "paycycle",
     "slug": "paycycle",
